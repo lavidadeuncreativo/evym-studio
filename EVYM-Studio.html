@@ -390,7 +390,9 @@ body.clean #toast{bottom:20px}
   </section>
 
   <section>
-    <h3>Imagen · LUT en vivo</h3>
+    <h3>Imagen · color y nitidez</h3>
+    <label class="fld"><span>Perfil de color de la cámara</span><select data-k="prof"><option value="709">Normal (sin S-Log)</option><option value="slog3">S-Log3 → normal (aprox.)</option><option value="hlg">HLG → normal (aprox.)</option></select></label>
+    <label class="rng"><span>Nitidez <b data-o="sharp"></b></span><input type="range" data-k="sharp" min="0" max="100" step="1"></label>
     <label class="fld"><span>LUT (L para cambiar)</span><select id="lutSel"></select></label>
     <label class="rng"><span>Intensidad <b data-o="lutMix"></b></span><input type="range" data-k="lutMix" min="0" max="100" step="1"></label>
     <label class="chk"><input type="checkbox" data-k="lutSplit"> Comparar antes y después (C)</label>
@@ -402,8 +404,12 @@ body.clean #toast{bottom:20px}
   <section>
     <h3>Grabación</h3>
     <div class="two">
-      <label class="fld"><span>Imagen</span><select data-k="recSrc"><option value="lut">Con LUT</option><option value="clean">Limpia, sin LUT</option></select></label>
+      <label class="fld"><span>Imagen</span><select data-k="recSrc"><option value="lut">Procesada (color y nitidez)</option><option value="clean">Limpia, tal cual la cámara</option></select></label>
       <label class="fld"><span>Calidad</span><select data-k="recQ"><option value="16">Alta · 16 Mbps</option><option value="10">Normal · 10 Mbps</option><option value="5">Ligera · 5 Mbps</option></select></label>
+    </div>
+    <div class="two">
+      <label class="fld"><span>Formato</span><select data-k="recFmt"><option value="169">16:9 horizontal</option><option value="916">9:16 vertical</option><option value="45">4:5 Instagram</option><option value="11">1:1 cuadrado</option></select></label>
+      <label class="chk" style="margin-top:22px"><input type="checkbox" data-k="follow"> Seguir mi cara</label>
     </div>
     <label class="chk"><input type="checkbox" data-k="toEditor"> Mandar al Editor al terminar</label>
     <button class="btn red wide" id="recBtn">● Grabar (O)</button>
@@ -508,7 +514,7 @@ Aquí va tu cierre, tu llamado a la acción y tu firma.`;
 
 const DEF = {
   fs: 56, speed: 60, pw: 70, ph: 42, pbg: 55, pos: 'top',
-  mirror: true, thirds: false, fmt: 'none', vshade: false, sensor: true, skeleton: true, monitor: false, aProc: false, lut: 'none', lutMix: 100, lutSplit: false, recSrc: 'lut', recQ: '10', toEditor: true, scenes: [null, null, null], grain: true,
+  mirror: true, thirds: false, fmt: 'none', vshade: false, sensor: true, skeleton: true, monitor: false, aProc: false, lut: 'none', lutMix: 100, lutSplit: false, prof: '709', sharp: 35, recFmt: '169', follow: true, recSrc: 'lut', recQ: '10', toEditor: true, scenes: [null, null, null], grain: true,
   blockMode: true, target: 20, wpm: 150,
   videoId: '', micId: 'none', panel: true, blocksPanel: true
 };
@@ -524,6 +530,7 @@ try {
   }
 } catch (e) { /* almacenamiento no disponible */ }
 if (S.vzone && (!S.fmt || S.fmt === 'none')) S.fmt = '916';
+if (!S.micChosen && (S.micId === 'none' || !S.micId)) S.micId = 'default';
 delete S.vzone;
 const FMTS = ['none', '916', '916safe', 'phone', '45', '11', '169safe', 'multi'];
 const FMT_NAME = { none: 'Sin formato', '916': '9:16 · TikTok, Reels, Shorts', '916safe': '9:16 con zona segura', phone: 'Vista celular', '45': '4:5 · Instagram feed', '11': '1:1 · Cuadrado', '169safe': '16:9 · YouTube', multi: 'Dashboard' };
@@ -793,7 +800,7 @@ function updateTimers() {
 $('#resetT').addEventListener('click', () => { times = blocks.map(() => 0); toast('Cronómetros en cero'); });
 
 /* ---------- Ajustes ---------- */
-const OUT = { lutMix: v => v + ' %', fs: v => v + ' px', speed: v => v + ' px/s', pw: v => v + ' %', ph: v => v + ' %', pbg: v => v + ' %' };
+const OUT = { sharp: v => v + ' %', lutMix: v => v + ' %', fs: v => v + ' px', speed: v => v + ' px/s', pw: v => v + ' %', ph: v => v + ' %', pbg: v => v + ' %' };
 function syncInputs() {
   $$('[data-k]').forEach(el => {
     const k = el.dataset.k;
@@ -812,7 +819,8 @@ function applySettings() {
   g.classList.toggle('thirds', !!S.thirds && S.fmt !== 'multi'); g.dataset.fmt = S.fmt === 'multi' ? 'none' : S.fmt;
   document.body.classList.toggle('multi', S.fmt === 'multi'); syncMulti();
   if (typeof SN !== 'undefined') { if (S.sensor && camStream && SN.status === 'off') loadSensor(); else renderSensor(); } g.classList.toggle('shade', !!S.vshade);
-  $('#fLabel').textContent = S.fmt === 'phone' ? 'Vista celular aprox.' : FMT_NAME[S.fmt];
+  if (S.recFmt && S.recFmt !== '169' && S.fmt !== 'multi') { g.dataset.fmt = S.recFmt === '916' ? '916safe' : S.recFmt; g.classList.add('shade'); $('#fLabel').textContent = 'Lo que se graba · ' + ({ '916': '9:16', '45': '4:5', '11': '1:1' })[S.recFmt]; }
+  $('#fLabel').textContent = (S.recFmt && S.recFmt !== '169' && S.fmt !== 'multi') ? 'Lo que se graba · ' + ({ '916': '9:16', '45': '4:5', '11': '1:1' })[S.recFmt] : S.fmt === 'phone' ? 'Vista celular aprox.' : FMT_NAME[S.fmt];
   $('#fmtBtn').textContent = S.fmt === 'none' ? 'Formato' : FMT_NAME[S.fmt].split(' · ')[0];
   $('#fmtBtn').classList.toggle('on', S.fmt !== 'none');
   $('#grain').classList.toggle('off', !S.grain);
@@ -893,9 +901,12 @@ async function listDevices() {
   const tr = camStream && camStream.getVideoTracks()[0];
   const curId = (tr && tr.getSettings().deviceId) || S.videoId;
   if (curId && vids.some(d => d.deviceId === curId)) vSel.value = curId;
-  mSel.innerHTML = '<option value="none">Sin audio</option>' +
-    mics.map((d, i) => { const l = d.label || `Micrófono ${i + 1}`; return `<option value="${esc(d.deviceId)}">${STAR.test(l) ? '★ ' : ''}${esc(l)}</option>`; }).join('');
-  mSel.value = mics.some(d => d.deviceId === S.micId) ? S.micId : 'none';
+  const real = mics.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  const defLbl = (mics.find(d => d.deviceId === 'default') || {}).label;
+  mSel.innerHTML = '<option value="none">Sin audio</option><option value="default">Predeterminado del sistema' + (defLbl ? ` (${esc(defLbl.replace(/^(Default|Predeterminado)\s*-\s*/i, ''))})` : '') + '</option>' +
+    real.map((d, i) => { const l = d.label || `Micrófono ${i + 1}`; return `<option value="${esc(d.deviceId)}">${/dji|wireless|rx|mic/i.test(l) || STAR.test(l) ? '★ ' : ''}${esc(l)}</option>`; }).join('');
+  mSel.value = (S.micId === 'none' || S.micId === 'default' || real.some(d => d.deviceId === S.micId)) ? S.micId : 'default';
+  micNeedsPerm = mics.length > 0 && mics.every(d => !d.deviceId || !d.label);
 }
 
 async function startCamera(id) {
@@ -931,7 +942,10 @@ async function startCamera(id) {
 }
 
 vSel.addEventListener('change', () => { vSel.blur(); if (vSel.value) startCamera(vSel.value); });
-mSel.addEventListener('change', () => { S.micId = mSel.value; save(); mSel.blur(); openMic(); });
+let micNeedsPerm = false;
+mSel.addEventListener('change', () => { S.micId = mSel.value; S.micChosen = true; save(); mSel.blur(); openMic(); });
+mSel.addEventListener('pointerdown', async () => { if (micNeedsPerm) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); micNeedsPerm = false; await listDevices(); } catch (e) { setAInfo('El navegador o tu Mac bloquean el micrófono: revisa los permisos (igual que la cámara, pero en Micrófono).', 'bad'); } } });
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { if (AU.ac && AU.ac.state === 'suspended') AU.ac.resume(); }, true));
 $('#camBtn').addEventListener('click', () => startCamera(vSel.value || S.videoId));
 $('#phBtn').addEventListener('click', () => startCamera(S.videoId));
 $('#refreshBtn').addEventListener('click', async () => { await listDevices(); toast('Lista actualizada'); });
@@ -1127,9 +1141,16 @@ async function openMic() {
   closeMic();
   if (!S.micId || S.micId === 'none') { setAInfo('Elige un micrófono para ver su nivel.', ''); return; }
   const p = !!S.aProc;
+  const base = { echoCancellation: p, noiseSuppression: p, autoGainControl: false };
   try {
-    AU.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: S.micId }, echoCancellation: p, noiseSuppression: p, autoGainControl: false, channelCount: { ideal: 2 } } });
-  } catch (e) { setAInfo('No se pudo abrir ese micrófono. Revisa que esté conectado y con permiso.', 'bad'); return; }
+    AU.stream = await navigator.mediaDevices.getUserMedia({ audio: S.micId === 'default' ? base : { ...base, deviceId: { exact: S.micId } } });
+  } catch (e) {
+    if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { setAInfo('El navegador o tu Mac bloquean el micrófono. Configuración del Sistema > Privacidad y seguridad > Micrófono > activa tu navegador, y en la página permite Micrófono.', 'bad'); return; }
+    try { AU.stream = await navigator.mediaDevices.getUserMedia({ audio: base }); S.micId = 'default'; save(); toast('Ese micrófono no respondió: uso el predeterminado', 2500); }
+    catch (e2) { setAInfo('No se pudo abrir ningún micrófono. Revisa que esté conectado.', 'bad'); return; }
+  }
+  const tr = AU.stream.getAudioTracks()[0];
+  if (tr) { tr.onmute = () => setAInfo('El micrófono dejó de mandar audio (¿se desconectó el receptor?).', 'bad'); tr.onended = () => { setAInfo('Se desconectó el micrófono. Vuelve a elegirlo.', 'bad'); AU.stream = null; AU.an = null; }; }
   try {
     if (!AU.ac) AU.ac = new (window.AudioContext || window.webkitAudioContext)();
     if (AU.ac.state === 'suspended') AU.ac.resume();
@@ -1151,6 +1172,7 @@ function setAInfo(t, c) { const e = $('#aInfo'); e.textContent = t; e.className 
 const dbPct = db => clamp((db + 60) / 60 * 100, 0, 100);
 function audioTick(t) {
   if (!AU.an) { return; }
+  if (AU.ac && AU.ac.state !== 'running') { if (t - AU.txtT > 400) { AU.txtT = t; setAInfo('Da un clic en cualquier parte de la página para activar el medidor.', 'warn'); } return; }
   AU.an.getFloatTimeDomainData(AU.data);
   let pk = 0; for (let i = 0; i < AU.data.length; i++) { const a = Math.abs(AU.data[i]); if (a > pk) pk = a; }
   const db = 20 * Math.log10(Math.max(pk, 1e-5));
@@ -1216,9 +1238,18 @@ in vec2 p; out vec2 v; void main(){ v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); 
     const fs = sh(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float; precision highp sampler3D;
 uniform sampler2D img; uniform sampler3D lut; uniform float mixv; uniform float sz; uniform float split;
+uniform vec2 px; uniform float sharp; uniform int prof; uniform float useLut;
 in vec2 v; out vec4 o;
-void main(){ vec3 c = texture(img, v).rgb; vec3 uvw = c * ((sz - 1.0) / sz) + 0.5 / sz; vec3 g = texture(lut, uvw).rgb;
-  vec3 r = mix(c, g, mixv); if (split > 0.0 && v.x < split) r = c; o = vec4(r, 1.0); }`);
+float s3(float t){ float x = t * 1023.0; return x >= 171.2102946929 ? pow(10.0, (x - 420.0) / 261.5) * 0.19 - 0.01 : (x - 95.0) * 0.01125 / (171.2102946929 - 95.0); }
+float hl(float e){ return e <= 0.5 ? e * e / 3.0 : (exp((e - 0.55991073) / 0.17883277) + 0.28466892) / 12.0; }
+vec3 tm(vec3 x){ x = max(x, 0.0); vec3 y = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); y = pow(clamp(y, 0.0, 1.0), vec3(1.0 / 2.2)); float l = dot(y, vec3(0.2126, 0.7152, 0.0722)); return clamp(mix(vec3(l), y, 1.18), 0.0, 1.0); }
+void main(){
+  vec3 raw = texture(img, v).rgb; vec3 c = raw;
+  if (sharp > 0.0) { vec3 b = (texture(img, v + vec2(px.x, 0.0)).rgb + texture(img, v - vec2(px.x, 0.0)).rgb + texture(img, v + vec2(0.0, px.y)).rgb + texture(img, v - vec2(0.0, px.y)).rgb) * 0.25; c = clamp(c + (c - b) * sharp * 2.2, 0.0, 1.0); }
+  if (prof == 1) c = tm(vec3(s3(c.r), s3(c.g), s3(c.b)) * 0.9);
+  else if (prof == 2) c = tm(vec3(hl(c.r), hl(c.g), hl(c.b)) * 2.2);
+  if (useLut > 0.5) { vec3 uvw = c * ((sz - 1.0) / sz) + 0.5 / sz; c = mix(c, texture(lut, uvw).rgb, mixv); }
+  if (split > 0.0 && v.x < split) c = raw; o = vec4(c, 1.0); }`);
     const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
     gl.useProgram(pr);
@@ -1231,24 +1262,27 @@ void main(){ vec3 c = texture(img, v).rgb; vec3 uvw = c * ((sz - 1.0) / sz) + 0.
     [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR));
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R].forEach(k => gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE));
     gl.uniform1i(gl.getUniformLocation(pr, 'img'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
-    LUT.loc = { mixv: gl.getUniformLocation(pr, 'mixv'), sz: gl.getUniformLocation(pr, 'sz'), split: gl.getUniformLocation(pr, 'split') };
+    LUT.loc = {}; ['mixv', 'sz', 'split', 'px', 'sharp', 'prof', 'useLut'].forEach(k => LUT.loc[k] = gl.getUniformLocation(pr, k));
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB16F, 2, 2, 2, 0, gl.RGB, gl.FLOAT, new Float32Array([0,0,0, 1,0,0, 0,1,0, 1,1,0, 0,0,1, 1,0,1, 0,1,1, 1,1,1])); gl.uniform1f(LUT.loc.sz, 2);
     LUT.gl = gl; LUT.prog = pr; LUT.ok = true;
   } catch (e) { LUT.ok = false; }
   return LUT.ok;
 }
 function lutLabel(id) { return id === 'none' ? 'Original' : (BUILTIN[id] ? BUILTIN[id].name : (LUT.lib[id] && LUT.lib[id].name) || 'LUT'); }
-const lutOn = () => S.lut !== 'none' && LUT.ready && !!camStream;
+const glOk = () => LUT.ok === null ? glInit() : LUT.ok;
+const lutOn = () => !!camStream && (S.lut !== 'none' || S.sharp > 0 || S.prof !== '709') && glOk();
 function glStream() { if (!LUT.stream) LUT.stream = $('#glv').captureStream(30); return LUT.stream; }
 function previewStream() { return lutOn() ? glStream() : camStream; }
 function setLut(id, quiet) {
   if (recording && S.recSrc === 'lut') { toast('No cambies el LUT mientras grabas con LUT'); renderLutSel(); return; }
-  if (id === 'none') { S.lut = 'none'; LUT.ready = false; }
+  if (id === 'none') { S.lut = 'none'; }
   else {
-    if (!glInit()) { toast('Tu navegador no soporta LUTs en vivo (WebGL2)'); S.lut = 'none'; LUT.ready = false; }
+    if (!glInit()) { toast('Tu navegador no soporta LUTs en vivo (WebGL2)'); S.lut = 'none'; }
     else {
       let L = LUT.lib[id];
       if (!L && BUILTIN[id]) { L = LUT.lib[id] = { name: BUILTIN[id].name, ...genLut(BUILTIN[id].fn) }; }
-      if (!L) { S.lut = 'none'; LUT.ready = false; }
+      if (!L) { S.lut = 'none'; }
       else {
         const gl = LUT.gl; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, LUT.ltex);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -1261,7 +1295,34 @@ function setLut(id, quiet) {
   document.body.classList.toggle('lut', lutOn());
   renderLutSel(); syncMulti(); save();
 }
+const CROP = { c: 0.5, cv: null, g: null, stream: null };
+const FMT_R = { '916': 9 / 16, '45': 4 / 5, '11': 1, '169': 16 / 9 };
+const FMT_OUT = { '916': [1080, 1920], '45': [1080, 1350], '11': [1080, 1080] };
+function cropFrame() {
+  const fb = document.querySelector('#fmt .fbox');
+  if (S.recFmt === '169' || !camStream || !cam.videoWidth) { if (fb) fb.style.left = '50%'; return; }
+  const A = cam.videoWidth / cam.videoHeight, cw = FMT_R[S.recFmt] / A, half = cw / 2;
+  let tgt = 0.5;
+  if (S.follow && S.sensor && SN.status === 'on' && SN.f) tgt = (SN.f.x0 + SN.f.x1) / 2 + (S.recFmt === '916' ? cw * 0.05 : 0);
+  CROP.c += (clamp(tgt, half, 1 - half) - CROP.c) * 0.06;
+  CROP.c = clamp(CROP.c, half, 1 - half);
+  if (fb) fb.style.left = ((S.mirror ? 1 - CROP.c : CROP.c) * 100) + '%';
+  if (!recording || !CROP.g) return;
+  const src = S.recSrc === 'lut' && lutOn() ? $('#glv') : cam;
+  const sw = cam.videoWidth, sh = cam.videoHeight, sx = (CROP.c - half) * sw;
+  try { CROP.g.drawImage(src, sx, 0, cw * sw, sh, 0, 0, CROP.cv.width, CROP.cv.height); } catch (e) {}
+}
+function cropStream() {
+  const [W, H] = FMT_OUT[S.recFmt];
+  if (!CROP.cv) { CROP.cv = document.createElement('canvas'); CROP.g = CROP.cv.getContext('2d'); }
+  CROP.cv.width = W; CROP.cv.height = H; CROP.g.imageSmoothingQuality = 'high';
+  if (!CROP.stream) CROP.stream = CROP.cv.captureStream(30);
+  return CROP.stream;
+}
 function glFrame() {
+  glDraw(); cropFrame();
+}
+function glDraw() {
   const on = lutOn();
   document.body.classList.toggle('lut', on);
   $('#splitLine').style.display = on && S.lutSplit && !recording ? 'block' : 'none';
@@ -1273,6 +1334,10 @@ function glFrame() {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, LUT.vtex);
   try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cam); } catch (e) { return; }
   gl.uniform1f(LUT.loc.mixv, S.lutMix / 100);
+  gl.uniform1f(LUT.loc.useLut, S.lut !== 'none' && LUT.ready ? 1 : 0);
+  gl.uniform1f(LUT.loc.sharp, S.sharp / 100);
+  gl.uniform1i(LUT.loc.prof, S.prof === 'slog3' ? 1 : S.prof === 'hlg' ? 2 : 0);
+  gl.uniform2f(LUT.loc.px, 1 / w, 1 / h);
   gl.uniform1f(LUT.loc.split, S.lutSplit && !recording ? 0.5 : 0.0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
@@ -1283,7 +1348,7 @@ function renderLutSel() {
     (custom.length ? `<optgroup label="Mis LUTs">${custom.map(k => `<option value="${k}">${esc(LUT.lib[k].name)}</option>`).join('')}</optgroup>` : '');
   sel.value = S.lut;
   $('#lutDel').disabled = !(LUT.lib[S.lut] && !BUILTIN[S.lut]);
-  $('#lutInfo').textContent = LUT.ok === false ? 'Tu navegador no soporta LUTs en vivo.' : S.lut === 'none' ? 'Sin LUT: la imagen sale tal cual de la cámara.' : `${lutLabel(S.lut)} activo. El texto y las guías no se graban, solo la imagen.`;
+  $('#lutInfo').textContent = LUT.ok === false ? 'Tu navegador no soporta LUTs en vivo.' : S.lut === 'none' ? 'Sin LUT. El perfil de color y la nitidez sí se aplican.' : `${lutLabel(S.lut)} activo. El texto y las guías no se graban, solo la imagen.`;
 }
 function cycleLut() {
   const ids = ['none', ...Object.keys(BUILTIN), ...Object.keys(LUT.lib).filter(k => !BUILTIN[k])];
@@ -1318,13 +1383,13 @@ function renderScenes() {
 function saveScene(i) {
   const def = `${lutLabel(S.lut)} · ${S.fmt === 'multi' ? 'Dashboard' : FMT_NAME[S.fmt].split(' · ')[0]}`;
   const name = prompt('Nombre de la escena', (S.scenes[i] && S.scenes[i].name) || def); if (name === null) return;
-  S.scenes[i] = { name: name.trim() || def, videoId: S.videoId, micId: S.micId, lut: S.lut, lutMix: S.lutMix, mirror: S.mirror, fmt: S.fmt, pos: S.pos, fs: S.fs, pw: S.pw, ph: S.ph, pbg: S.pbg, recSrc: S.recSrc, thirds: S.thirds };
+  S.scenes[i] = { name: name.trim() || def, videoId: S.videoId, micId: S.micId, lut: S.lut, lutMix: S.lutMix, mirror: S.mirror, fmt: S.fmt, pos: S.pos, fs: S.fs, pw: S.pw, ph: S.ph, pbg: S.pbg, recSrc: S.recSrc, thirds: S.thirds, prof: S.prof, sharp: S.sharp, recFmt: S.recFmt, follow: S.follow };
   save(); renderScenes(); toast(`Escena ${i + 1} guardada`);
 }
 async function applyScene(i) {
   const sc = S.scenes[i]; if (!sc) { toast(`La escena ${i + 1} está vacía`); return; }
   if (recording) { toast('Detén la grabación antes de cambiar de escena'); return; }
-  ['lutMix', 'mirror', 'fmt', 'pos', 'fs', 'pw', 'ph', 'pbg', 'recSrc', 'thirds'].forEach(k => { if (sc[k] !== undefined) S[k] = sc[k]; });
+  ['lutMix', 'mirror', 'fmt', 'pos', 'fs', 'pw', 'ph', 'pbg', 'recSrc', 'thirds', 'prof', 'sharp', 'recFmt', 'follow'].forEach(k => { if (sc[k] !== undefined) S[k] = sc[k]; });
   applySettings(); relayout();
   if (sc.videoId && sc.videoId !== S.videoId) await startCamera(sc.videoId);
   if (sc.micId !== undefined && sc.micId !== S.micId) { S.micId = sc.micId; openMic(); }
@@ -1336,13 +1401,15 @@ $('#scenes').addEventListener('click', e => { const a = e.target.closest('[data-
 function renderRecInfo() {
   const mb = (parseFloat(S.recQ) || 10) * 60 / 8;
   const src = S.recSrc === 'lut' && S.lut !== 'none' ? `con ${lutLabel(S.lut)}` : 'limpia';
-  $('#recInfo').textContent = `Imagen ${src}. Aprox. ${Math.round(mb)} MB por minuto (${(mb * 20 / 1024).toFixed(1)} GB en 20 min). Tu video 4K sigue yendo a la SD: esta es tu toma de la compu.${S.recSrc === 'lut' && S.lut !== 'none' ? ' Con LUT no cambies de pestaña mientras grabas.' : ''}`;
+  const fmtTxt = S.recFmt === '169' ? 'Horizontal a la resolución de tu cámara' : `${({ '916': 'Vertical 1080×1920', '45': '4:5 1080×1350', '11': 'Cuadrado 1080×1080' })[S.recFmt]}, recortado del centro${S.follow ? ' siguiendo tu cara' : ''}. Con una señal de 1080p el recorte vertical sale más suave que el horizontal; con 4K de entrada sale nítido`;
+  $('#recInfo').textContent = `${fmtTxt}. Imagen ${src}. Aprox. ${Math.round(mb)} MB por minuto (${(mb * 20 / 1024).toFixed(1)} GB en 20 min). Tu video 4K sigue yendo a la SD: esta es tu toma de la compu.${S.recSrc === 'lut' && S.lut !== 'none' ? ' Con LUT no cambies de pestaña mientras grabas.' : ''}`;
 }
 function onSetting(k) {
   if (k === 'monitor' && AU.mon) AU.mon.gain.value = S.monitor ? 1 : 0;
   if (k === 'monitor' && S.monitor) toast('Usa audífonos para que no se acople', 2200);
   if (k === 'aProc') openMic();
-  if (k === 'recSrc' || k === 'recQ') renderRecInfo();
+  if (k === 'recSrc' || k === 'recQ' || k === 'recFmt' || k === 'follow') { renderRecInfo(); applySettings(); }
+  if (k === 'follow' && S.follow && !S.sensor) { S.sensor = true; applySettings(); toast('Activé el sensor para seguir tu cara', 2000); }
 }
 
 /* Mantener la pantalla encendida */
@@ -1370,13 +1437,14 @@ async function startRec() {
   if (!camStream) { toast('Primero activa la cámara'); return; }
   if (!window.MediaRecorder) { toast('Este navegador no puede grabar'); return; }
   const useLut = S.recSrc === 'lut' && lutOn();
-  const vt = useLut ? glStream().getVideoTracks()[0] : camStream.getVideoTracks()[0];
+  const crop = S.recFmt !== '169';
+  const vt = crop ? cropStream().getVideoTracks()[0] : useLut ? glStream().getVideoTracks()[0] : camStream.getVideoTracks()[0];
   const tracks = [vt];
   if (S.micId && S.micId !== 'none') {
     if (!AU.stream) await openMic();
     if (AU.stream) tracks.push(AU.stream.getAudioTracks()[0]);
     else toast('No se pudo abrir el micrófono: se grabará sin audio', 2500);
-  } else toast('Grabando sin audio: elige un micrófono en Ajustes > Audio', 2500);
+  } else toast('Ojo: grabando SIN audio. Elige un micrófono en Ajustes > Audio', 3500);
   const hasAudio = tracks.length > 1;
   recMime = pickMime(hasAudio);
   const opts = { videoBitsPerSecond: (parseFloat(S.recQ) || 10) * 1e6, audioBitsPerSecond: 192000 };
@@ -1384,13 +1452,13 @@ async function startRec() {
   try { rec = new MediaRecorder(new MediaStream(tracks), opts); }
   catch (e) { try { rec = new MediaRecorder(new MediaStream(tracks)); recMime = rec.mimeType; } catch (e2) { toast('No se pudo iniciar la grabación'); return; } }
   chunks = [];
-  const lutName = useLut ? lutLabel(S.lut) : 'limpia';
+  const lutName = (useLut ? (S.lut !== 'none' ? lutLabel(S.lut) : 'procesada') : 'limpia') + (crop ? ' · ' + ({ '916': '9:16', '45': '4:5', '11': '1:1' })[S.recFmt] : '');
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     const type = rec.mimeType || recMime || 'video/webm';
     const blob = new Blob(chunks, { type });
     const ext = /mp4/.test(type) ? 'mp4' : 'webm';
-    const fname = `EVYM_grabacion_${stamp()}.${ext}`;
+    const fname = `EVYM_grabacion_${({ '169': 'horizontal', '916': 'vertical', '45': '4x5', '11': 'cuadrado' })[S.recFmt] || 'video'}_${stamp()}.${ext}`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = fname;
     document.body.appendChild(a); a.click(); a.remove();
@@ -1403,7 +1471,7 @@ async function startRec() {
   rec.start(1000);
   recording = true; recStart = Date.now(); updateRecUi(); wake();
   $('#recLbl').textContent = `REC · ${lutName}${hasAudio ? '' : ' · sin audio'}`;
-  toast(useLut ? 'Grabando con LUT: no cambies de pestaña mientras grabas' : 'Grabando', 2600);
+  toast(useLut || crop ? 'Grabando: no cambies de pestaña mientras grabas' : 'Grabando', 2600);
 }
 
 function stopRec() { if (rec && rec.state !== 'inactive') rec.stop(); }
