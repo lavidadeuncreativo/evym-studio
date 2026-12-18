@@ -280,7 +280,7 @@ function toast(t, ms = 1800) { const e = $('#toast'); e.textContent = t; e.class
 /* ================= Tomas compartidas con el Studio ================= */
 const IDB = {
   db: null,
-  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('evym', 1); r.onupgradeneeded = () => r.result.createObjectStore('tomas', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('evym', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('tomas')) d.createObjectStore('tomas', { keyPath: 'id' }); if (!d.objectStoreNames.contains('luts')) d.createObjectStore('luts', { keyPath: 'id' }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
   async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('tomas', mode); const out = fn(t.objectStore('tomas')); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
   put(o) { return this.tx('readwrite', s => s.put(o)); },
   all() { return this.tx('readonly', s => s.getAll()); },

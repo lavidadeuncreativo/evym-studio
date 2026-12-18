@@ -66,13 +66,33 @@ button,select,input,textarea{font:inherit;color:inherit}
 .ph-b span{opacity:.9;font-size:1.4cqh}
 .ph-bar{position:absolute;left:0;right:0;bottom:0;height:4.5%;background:#000;border-top:1px solid #1d1d1d}
 
+/* LUT y audio */
+#glv{position:fixed;z-index:0;display:none;background:#000}
+body.lut #glv{display:block}
+body.lut #cam{opacity:0}
+#glv.mirror{transform:scaleX(-1)}
+#splitLine{position:fixed;z-index:3;width:2px;background:var(--red2);box-shadow:0 0 10px var(--red);display:none;pointer-events:none}
+#splitLine span{position:absolute;top:8px;white-space:nowrap;font-size:10px;letter-spacing:.18em;background:rgba(0,0,0,.75);padding:3px 7px;color:#fff}
+#splitLine .a{right:8px}#splitLine .b{left:8px}
+.meter2{position:relative;height:14px;background:#151515;border:1px solid #2a2a2a;overflow:hidden;margin:4px 0 6px}
+.meter2 .g{position:absolute;inset:0;background:linear-gradient(90deg,#19c37d 0,#19c37d 90%,#f5b301 90%,#f5b301 96%,#ff2626 96%)}
+.meter2 .m{position:absolute;top:0;bottom:0;right:0;width:100%;background:#151515}
+.meter2 .pk{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0}
+.meter2 .zone{position:absolute;top:0;bottom:0;left:70%;width:20%;border-left:1px dashed rgba(255,255,255,.35);border-right:1px dashed rgba(255,255,255,.35);pointer-events:none}
+#aInfo.ok{color:#19c37d}#aInfo.warn{color:#f5b301}#aInfo.bad{color:#ff2626}
+.mini{display:inline-block;width:54px;height:6px;background:#222;position:relative;overflow:hidden;vertical-align:middle}
+.mini i{position:absolute;left:0;top:0;bottom:0;width:0;background:#19c37d}
+.mini i.warn{background:#f5b301}.mini i.bad{background:#ff2626}
+.scn{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin:6px 0;font-size:13px}
+.scn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn:disabled{opacity:.35;cursor:default}
 /* Dashboard bento */
 :root{--ok:#19c37d;--warn:#f5b301}
 #multi{position:fixed;z-index:4;display:none;gap:10px;
   grid-template-columns:2.3fr 1fr 1fr 1fr 1.15fr;grid-template-rows:1fr 1fr;
   grid-template-areas:"yt tt rl sh ig" "st tt rl sh sq"}
 body.multi #multi{display:grid}
-body.multi #cam{opacity:.12}
+body.multi #cam,body.multi #glv{opacity:.12}
 body.multi #guides{display:none}
 .cell{container-type:size;display:grid;place-items:center;min-width:0;min-height:0}
 .c-yt{grid-area:yt}.c-st{grid-area:st}.c-tt{grid-area:tt}.c-rl{grid-area:rl}.c-sh{grid-area:sh}.c-ig{grid-area:ig}.c-sq{grid-area:sq}
@@ -245,6 +265,7 @@ body.clean #toast{bottom:20px}
 <body>
 
 <video id="cam" autoplay muted playsinline></video>
+<canvas id="glv"></canvas>
 
 <div id="placeholder">
   <div class="ph-in">
@@ -296,7 +317,7 @@ body.clean #toast{bottom:20px}
     <div class="p-count" id="pCount">3</div>
     <div class="p-msg" id="pMsg"></div>
   </div>
-  <div class="p-hud"><span class="l" id="hudL"></span><span id="hudS"></span><span id="hudR"></span></div>
+  <div class="p-hud"><span class="l" id="hudL"></span><span style="display:flex;gap:12px;align-items:center"><span class="mini" id="hudA" title="Nivel del micrófono"><i></i></span><span id="hudS"></span></span><span id="hudR"></span></div>
   <div class="p-progress"><i id="pProg"></i></div>
 </div>
 
@@ -359,10 +380,40 @@ body.clean #toast{bottom:20px}
   </section>
 
   <section>
-    <h3>Respaldo</h3>
-    <label class="fld"><span>Audio del respaldo</span><select id="mSel"><option value="none">Sin audio</option></select></label>
-    <button class="btn wide" id="recBtn">● Grabar respaldo</button>
-    <p class="info">Graba la señal limpia de la cámara (sin el texto) y la descarga al detener. Solo es un seguro: tu video bueno va a la SD.</p>
+    <h3>Audio</h3>
+    <label class="fld"><span>Micrófono</span><select id="mSel"><option value="none">Sin audio</option></select></label>
+    <div class="meter2"><div class="g"></div><div class="m" id="aMask"></div><div class="zone"></div><i class="pk" id="aPeak"></i></div>
+    <p class="info" id="aInfo">Elige un micrófono para ver su nivel.</p>
+    <label class="chk"><input type="checkbox" data-k="monitor"> Escucharme en audífonos</label>
+    <label class="chk"><input type="checkbox" data-k="aProc"> Reducción de ruido del navegador</label>
+    <p class="info">Habla como en el video. Los picos deben caer dentro de la zona punteada y casi nunca tocar el rojo. Usa audífonos si activas "escucharme", o se va a acoplar.</p>
+  </section>
+
+  <section>
+    <h3>Imagen · LUT en vivo</h3>
+    <label class="fld"><span>LUT (L para cambiar)</span><select id="lutSel"></select></label>
+    <label class="rng"><span>Intensidad <b data-o="lutMix"></b></span><input type="range" data-k="lutMix" min="0" max="100" step="1"></label>
+    <label class="chk"><input type="checkbox" data-k="lutSplit"> Comparar antes y después (C)</label>
+    <div class="row"><button class="btn" id="lutLoad">Cargar .cube</button><button class="btn ghost" id="lutDel">Borrar este LUT</button></div>
+    <input type="file" id="lutFile" accept=".cube,.CUBE" multiple hidden>
+    <p class="info" id="lutInfo"></p>
+  </section>
+
+  <section>
+    <h3>Grabación</h3>
+    <div class="two">
+      <label class="fld"><span>Imagen</span><select data-k="recSrc"><option value="lut">Con LUT</option><option value="clean">Limpia, sin LUT</option></select></label>
+      <label class="fld"><span>Calidad</span><select data-k="recQ"><option value="16">Alta · 16 Mbps</option><option value="10">Normal · 10 Mbps</option><option value="5">Ligera · 5 Mbps</option></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" data-k="toEditor"> Mandar al Editor al terminar</label>
+    <button class="btn red wide" id="recBtn">● Grabar (O)</button>
+    <p class="info" id="recInfo"></p>
+  </section>
+
+  <section>
+    <h3>Escenas</h3>
+    <div id="scenes"></div>
+    <p class="info">Guarda cámara, micrófono, LUT, intensidad, espejo, formato y teleprompter. Teclas 1, 2 y 3 para cambiar de escena.</p>
   </section>
 
   <section>
@@ -381,6 +432,10 @@ body.clean #toast{bottom:20px}
       <kbd>V</kbd><span>Cambiar formato (incluye Todas las redes)</span>
       <kbd>F</kbd><span>Pantalla completa</span>
       <kbd>K</kbd><span>Sensor de encuadre</span>
+      <kbd>O</kbd><span>Grabar y detener</span>
+      <kbd>L</kbd><span>Siguiente LUT</span>
+      <kbd>C</kbd><span>Comparar antes y después</span>
+      <kbd>1 2 3</kbd><span>Cambiar de escena</span>
       <kbd>D</kbd><span>Dashboard de todas las redes</span>
       <kbd>Rueda</kbd><span>Mover el texto a mano</span>
     </div>
@@ -397,13 +452,14 @@ body.clean #toast{bottom:20px}
   <button class="btn" id="mirrorBtn">Espejo</button>
   <button class="btn" id="guidesBtn">Tercios</button>
   <button class="btn" id="fmtBtn">Formato</button>
-  <button class="btn" id="recBtn2">● Respaldo</button>
+  <button class="btn" id="recBtn2">● Grabar</button>
   <button class="btn" id="fsBtn">Pantalla completa</button>
   <button class="btn ghost" id="cleanBtn">Ocultar (H)</button>
   <a class="btn red" href="EVYM-Editor.html" target="evym-editor" style="text-decoration:none">Editor ↗</a>
 </div>
 
-<div id="recBadge"><i></i><span>REC respaldo</span><b id="recTime">00:00</b></div>
+<div id="recBadge"><i></i><span id="recLbl">REC</span><b id="recTime">00:00</b></div>
+<div id="splitLine"><span class="a">ORIGINAL</span><span class="b">LUT</span></div>
 
 <div id="editor">
   <div class="ed-card">
@@ -452,7 +508,7 @@ Aquí va tu cierre, tu llamado a la acción y tu firma.`;
 
 const DEF = {
   fs: 56, speed: 60, pw: 70, ph: 42, pbg: 55, pos: 'top',
-  mirror: true, thirds: false, fmt: 'none', vshade: false, sensor: true, skeleton: true, grain: true,
+  mirror: true, thirds: false, fmt: 'none', vshade: false, sensor: true, skeleton: true, monitor: false, aProc: false, lut: 'none', lutMix: 100, lutSplit: false, recSrc: 'lut', recQ: '10', toEditor: true, scenes: [null, null, null], grain: true,
   blockMode: true, target: 20, wpm: 150,
   videoId: '', micId: 'none', panel: true, blocksPanel: true
 };
@@ -485,8 +541,11 @@ function save() {
 /* ---------- Tomas compartidas con el Editor ---------- */
 const IDB = {
   db: null,
-  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('evym', 1); r.onupgradeneeded = () => r.result.createObjectStore('tomas', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
-  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('tomas', mode); const out = fn(t.objectStore('tomas')); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('evym', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('tomas')) d.createObjectStore('tomas', { keyPath: 'id' }); if (!d.objectStoreNames.contains('luts')) d.createObjectStore('luts', { keyPath: 'id' }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async tx(mode, fn, store = 'tomas') { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction(store, mode); const out = fn(t.objectStore(store)); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
+  lutAll() { return this.tx('readonly', s => s.getAll(), 'luts'); },
+  lutPut(o) { return this.tx('readwrite', s => s.put(o), 'luts'); },
+  lutDel(id) { return this.tx('readwrite', s => s.delete(id), 'luts'); },
   put(o) { return this.tx('readwrite', s => s.put(o)); },
   all() { return this.tx('readonly', s => s.getAll()); },
   del(id) { return this.tx('readwrite', s => s.delete(id)); }
@@ -682,6 +741,8 @@ function loop(t) {
   }
   applyPos();
   runSensor(t);
+  glFrame();
+  audioTick(t);
   if (t - listTick > 200) { listTick = t; updateHud(); updateTimers(); }
   if (recording) $('#recTime').textContent = fmt(Date.now() - recStart);
   requestAnimationFrame(loop);
@@ -732,7 +793,7 @@ function updateTimers() {
 $('#resetT').addEventListener('click', () => { times = blocks.map(() => 0); toast('Cronómetros en cero'); });
 
 /* ---------- Ajustes ---------- */
-const OUT = { fs: v => v + ' px', speed: v => v + ' px/s', pw: v => v + ' %', ph: v => v + ' %', pbg: v => v + ' %' };
+const OUT = { lutMix: v => v + ' %', fs: v => v + ' px', speed: v => v + ' px/s', pw: v => v + ' %', ph: v => v + ' %', pbg: v => v + ' %' };
 function syncInputs() {
   $$('[data-k]').forEach(el => {
     const k = el.dataset.k;
@@ -775,6 +836,7 @@ $$('[data-k]').forEach(el => {
     applySettings();
     if (['fs', 'pw', 'ph'].includes(k)) relayout(); else applyPos();
     if (k === 'wpm' || k === 'target') renderBlockListKeep();
+    onSetting(k);
     save();
   });
   if (el.type === 'range' || el.type === 'checkbox' || el.tagName === 'SELECT') el.addEventListener('change', () => el.blur());
@@ -863,11 +925,13 @@ async function startCamera(id) {
   $('#camBtn').textContent = 'Reconectar';
   await listDevices();
   layoutGuides(); syncMulti(); wake(); ensureSensor();
+  if (S.micId && S.micId !== 'none' && !AU.stream) openMic();
+  if (S.lut !== 'none') setLut(S.lut, true);
   toast('Cámara conectada');
 }
 
 vSel.addEventListener('change', () => { vSel.blur(); if (vSel.value) startCamera(vSel.value); });
-mSel.addEventListener('change', () => { S.micId = mSel.value; save(); mSel.blur(); });
+mSel.addEventListener('change', () => { S.micId = mSel.value; save(); mSel.blur(); openMic(); });
 $('#camBtn').addEventListener('click', () => startCamera(vSel.value || S.videoId));
 $('#phBtn').addEventListener('click', () => startCamera(S.videoId));
 $('#refreshBtn').addEventListener('click', async () => { await listDevices(); toast('Lista actualizada'); });
@@ -881,6 +945,8 @@ function layoutGuides() {
   const s = Math.min(W / vw, H / vh), w = vw * s, h = vh * s;
   const g = $('#guides').style;
   g.left = (W - w) / 2 + 'px'; g.top = (H - h) / 2 + 'px'; g.width = w + 'px'; g.height = h + 'px';
+  const c = $('#glv').style; c.left = g.left; c.top = g.top; c.width = g.width; c.height = g.height;
+  const sl = $('#splitLine').style; sl.left = (W / 2 - 1) + 'px'; sl.top = g.top; sl.height = g.height;
 }
 cam.addEventListener('loadedmetadata', layoutGuides);
 cam.addEventListener('resize', layoutGuides);
@@ -891,7 +957,8 @@ function syncMulti() {
   const on = S.fmt === 'multi' && camStream;
   mVids().forEach(v => {
     v.classList.toggle('mirror', !!S.mirror);
-    if (on && v.srcObject !== camStream) { v.srcObject = camStream; v.play().catch(() => {}); }
+    const src = previewStream();
+    if (on && v.srcObject !== src) { v.srcObject = src; v.play().catch(() => {}); }
     if (!on && v.srcObject) v.srcObject = null;
   });
   layoutMulti();
@@ -1054,6 +1121,230 @@ function renderSensor() {
 }
 function ensureSensor() { if (S.sensor && camStream && SN.status !== 'on') loadSensor(); else renderSensor(); }
 
+/* ---------- Audio: micrófono, medidor y monitoreo ---------- */
+const AU = { ac: null, stream: null, src: null, an: null, mon: null, data: null, level: -90, hold: -90, holdT: 0, txtT: 0 };
+async function openMic() {
+  closeMic();
+  if (!S.micId || S.micId === 'none') { setAInfo('Elige un micrófono para ver su nivel.', ''); return; }
+  const p = !!S.aProc;
+  try {
+    AU.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: S.micId }, echoCancellation: p, noiseSuppression: p, autoGainControl: false, channelCount: { ideal: 2 } } });
+  } catch (e) { setAInfo('No se pudo abrir ese micrófono. Revisa que esté conectado y con permiso.', 'bad'); return; }
+  try {
+    if (!AU.ac) AU.ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (AU.ac.state === 'suspended') AU.ac.resume();
+    AU.src = AU.ac.createMediaStreamSource(AU.stream);
+    AU.an = AU.ac.createAnalyser(); AU.an.fftSize = 2048; AU.data = new Float32Array(AU.an.fftSize);
+    AU.src.connect(AU.an);
+    AU.mon = AU.ac.createGain(); AU.mon.gain.value = S.monitor ? 1 : 0; AU.src.connect(AU.mon); AU.mon.connect(AU.ac.destination);
+  } catch (e) {}
+  AU.level = -90; AU.hold = -90;
+  listDevices();
+}
+function closeMic() {
+  if (recording) return;
+  if (AU.stream) AU.stream.getTracks().forEach(t => t.stop());
+  try { AU.src && AU.src.disconnect(); AU.mon && AU.mon.disconnect(); } catch (e) {}
+  AU.stream = null; AU.src = null; AU.an = null; AU.mon = null;
+}
+function setAInfo(t, c) { const e = $('#aInfo'); e.textContent = t; e.className = 'info ' + (c || ''); }
+const dbPct = db => clamp((db + 60) / 60 * 100, 0, 100);
+function audioTick(t) {
+  if (!AU.an) { return; }
+  AU.an.getFloatTimeDomainData(AU.data);
+  let pk = 0; for (let i = 0; i < AU.data.length; i++) { const a = Math.abs(AU.data[i]); if (a > pk) pk = a; }
+  const db = 20 * Math.log10(Math.max(pk, 1e-5));
+  AU.level = db > AU.level ? db : Math.max(db, AU.level - 0.9);
+  if (db > AU.hold || t - AU.holdT > 1800) { AU.hold = db; AU.holdT = t; }
+  const pct = dbPct(AU.level), cls = AU.level > -1 ? 'bad' : AU.level > -6 ? 'warn' : '';
+  $('#aMask').style.width = (100 - pct) + '%';
+  $('#aPeak').style.left = dbPct(AU.hold) + '%';
+  const hi = $('#hudA i'); hi.style.width = pct + '%'; hi.className = cls;
+  if (t - AU.txtT > 400) {
+    AU.txtT = t; const h = AU.hold;
+    if (h > -1) setAInfo('¡Saturando! Baja la ganancia del receptor o aléjalo un poco.', 'bad');
+    else if (h > -6) setAInfo('Alto. Bien si solo pasa en los picos.', 'warn');
+    else if (h > -18) setAInfo('Nivel bien. Así grábalo.', 'ok');
+    else if (h > -32) setAInfo('Un poco bajo. Sube la ganancia o acerca el micrófono.', 'warn');
+    else setAInfo('Muy bajo o en silencio. ¿Está encendido el transmisor?', 'bad');
+  }
+}
+
+/* ---------- LUT en vivo (WebGL2) ---------- */
+const LUT = { gl: null, prog: null, vtex: null, ltex: null, ready: false, stream: null, lib: {}, ok: null, loc: {} };
+const cl = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const con = (x, a) => cl((x - 0.5) * a + 0.5);
+const scurve = (x, k) => { x = cl(x); const s = x * x * (3 - 2 * x); return x + (s - x) * k; };
+const BUILTIN = {
+  evym: { name: 'EVYM oscuro', fn: (r, g, b) => { const l = lum(r, g, b); let R = l + (r - l) * 0.72, G = l + (g - l) * 0.72, B = l + (b - l) * 0.72; R = scurve(con(R * 0.94, 1.12), .5); G = scurve(con(G * 0.94, 1.12), .5); B = scurve(con(B * 0.94, 1.12), .5); const sh = 1 - l; return [R + 0.022 * l - 0.01 * sh, G + 0.012 * sh, B + 0.04 * sh - 0.01 * l]; } },
+  rojo: { name: 'Rojo EVYM', fn: (r, g, b) => { const l = scurve(con(lum(r, g, b), 1.25), .6); const red = cl((r - Math.max(g, b)) * 3); return [l + (Math.min(1, r * 1.1) - l) * red, l + (g * 0.6 - l) * red, l + (b * 0.6 - l) * red]; } },
+  byn: { name: 'Blanco y negro', fn: (r, g, b) => { const l = scurve(con(lum(r, g, b), 1.3), .7); return [l, l, l]; } },
+  archivo: { name: 'Archivo viejo', fn: (r, g, b) => { const l = scurve(lum(r, g, b), .3) * 0.86 + 0.07; return [l * 1.08 + 0.03, l * 0.96 + 0.02, l * 0.76 + 0.02]; } },
+  noche: { name: 'Cámara nocturna', fn: (r, g, b) => { const l = scurve(con(lum(r, g, b) * 1.15 + 0.04, 1.2), .4); return [l * 0.42, l * 1.05, l * 0.48]; } },
+  frio: { name: 'Frío nocturno', fn: (r, g, b) => { const l = lum(r, g, b); let R = l + (r - l) * 0.62, G = l + (g - l) * 0.62, B = l + (b - l) * 0.62; return [con(R * 0.88 - 0.02, 1.1), con(G * 0.9 + 0.01, 1.1), con(B * 0.95 + 0.06, 1.1)]; } },
+  bleach: { name: 'Bleach bypass', fn: (r, g, b) => { const l = lum(r, g, b); return [r, g, b].map(c => { const d = l + (c - l) * 0.45; const o = l < 0.5 ? 2 * d * l : 1 - 2 * (1 - d) * (1 - l); return scurve(con(d * 0.4 + o * 0.6, 1.15), .4); }); } }
+};
+function genLut(fn, N = 33) {
+  const d = new Float32Array(N * N * N * 3); let i = 0;
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) { const o = fn(r / (N - 1), g / (N - 1), b / (N - 1)); d[i++] = cl(o[0]); d[i++] = cl(o[1]); d[i++] = cl(o[2]); }
+  return { N, data: d };
+}
+function parseCube(txt) {
+  let N = 0, title = ''; const v = [];
+  for (const raw of txt.split(/\r?\n/)) {
+    const l = raw.trim(); if (!l || l[0] === '#') continue;
+    const up = l.toUpperCase();
+    if (up.startsWith('TITLE')) { title = l.replace(/^TITLE\s*/i, '').replace(/"/g, ''); continue; }
+    if (up.startsWith('LUT_3D_SIZE')) { N = parseInt(l.split(/\s+/)[1], 10); continue; }
+    if (up.startsWith('LUT_1D_SIZE')) throw new Error('1D');
+    if (/^[A-Z_]/.test(up)) continue;
+    const p = l.split(/\s+/); if (p.length >= 3) { const a = +p[0], b = +p[1], c = +p[2]; if (!isNaN(a) && !isNaN(b) && !isNaN(c)) v.push(a, b, c); }
+  }
+  if (!N || N > 129 || v.length !== N * N * N * 3) throw new Error('size');
+  return { N, title, data: new Float32Array(v) };
+}
+function glInit() {
+  if (LUT.ok !== null) return LUT.ok;
+  const cv = $('#glv');
+  const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+  if (!gl) { LUT.ok = false; return false; }
+  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  try {
+    const vs = sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 p; out vec2 v; void main(){ v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }`);
+    const fs = sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; precision highp sampler3D;
+uniform sampler2D img; uniform sampler3D lut; uniform float mixv; uniform float sz; uniform float split;
+in vec2 v; out vec4 o;
+void main(){ vec3 c = texture(img, v).rgb; vec3 uvw = c * ((sz - 1.0) / sz) + 0.5 / sz; vec3 g = texture(lut, uvw).rgb;
+  vec3 r = mix(c, g, mixv); if (split > 0.0 && v.x < split) r = c; o = vec4(r, 1.0); }`);
+    const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
+    gl.useProgram(pr);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    LUT.vtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, LUT.vtex);
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+    LUT.ltex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, LUT.ltex);
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR));
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R].forEach(k => gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE));
+    gl.uniform1i(gl.getUniformLocation(pr, 'img'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
+    LUT.loc = { mixv: gl.getUniformLocation(pr, 'mixv'), sz: gl.getUniformLocation(pr, 'sz'), split: gl.getUniformLocation(pr, 'split') };
+    LUT.gl = gl; LUT.prog = pr; LUT.ok = true;
+  } catch (e) { LUT.ok = false; }
+  return LUT.ok;
+}
+function lutLabel(id) { return id === 'none' ? 'Original' : (BUILTIN[id] ? BUILTIN[id].name : (LUT.lib[id] && LUT.lib[id].name) || 'LUT'); }
+const lutOn = () => S.lut !== 'none' && LUT.ready && !!camStream;
+function glStream() { if (!LUT.stream) LUT.stream = $('#glv').captureStream(30); return LUT.stream; }
+function previewStream() { return lutOn() ? glStream() : camStream; }
+function setLut(id, quiet) {
+  if (recording && S.recSrc === 'lut') { toast('No cambies el LUT mientras grabas con LUT'); renderLutSel(); return; }
+  if (id === 'none') { S.lut = 'none'; LUT.ready = false; }
+  else {
+    if (!glInit()) { toast('Tu navegador no soporta LUTs en vivo (WebGL2)'); S.lut = 'none'; LUT.ready = false; }
+    else {
+      let L = LUT.lib[id];
+      if (!L && BUILTIN[id]) { L = LUT.lib[id] = { name: BUILTIN[id].name, ...genLut(BUILTIN[id].fn) }; }
+      if (!L) { S.lut = 'none'; LUT.ready = false; }
+      else {
+        const gl = LUT.gl; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, LUT.ltex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB16F, L.N, L.N, L.N, 0, gl.RGB, gl.FLOAT, L.data);
+        gl.uniform1f(LUT.loc.sz, L.N); LUT.ready = true; S.lut = id;
+        if (!quiet) toast(`LUT: ${L.name}`, 900);
+      }
+    }
+  }
+  document.body.classList.toggle('lut', lutOn());
+  renderLutSel(); syncMulti(); save();
+}
+function glFrame() {
+  const on = lutOn();
+  document.body.classList.toggle('lut', on);
+  $('#splitLine').style.display = on && S.lutSplit && !recording ? 'block' : 'none';
+  if (!on || cam.readyState < 2) return;
+  const gl = LUT.gl, cv = $('#glv'), w = cam.videoWidth, h = cam.videoHeight; if (!w) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  $('#glv').classList.toggle('mirror', !!S.mirror);
+  gl.viewport(0, 0, w, h);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, LUT.vtex);
+  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cam); } catch (e) { return; }
+  gl.uniform1f(LUT.loc.mixv, S.lutMix / 100);
+  gl.uniform1f(LUT.loc.split, S.lutSplit && !recording ? 0.5 : 0.0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function renderLutSel() {
+  const sel = $('#lutSel');
+  const custom = Object.keys(LUT.lib).filter(k => !BUILTIN[k]);
+  sel.innerHTML = `<option value="none">Original (sin LUT)</option><optgroup label="EVYM">${Object.keys(BUILTIN).map(k => `<option value="${k}">${BUILTIN[k].name}</option>`).join('')}</optgroup>` +
+    (custom.length ? `<optgroup label="Mis LUTs">${custom.map(k => `<option value="${k}">${esc(LUT.lib[k].name)}</option>`).join('')}</optgroup>` : '');
+  sel.value = S.lut;
+  $('#lutDel').disabled = !(LUT.lib[S.lut] && !BUILTIN[S.lut]);
+  $('#lutInfo').textContent = LUT.ok === false ? 'Tu navegador no soporta LUTs en vivo.' : S.lut === 'none' ? 'Sin LUT: la imagen sale tal cual de la cámara.' : `${lutLabel(S.lut)} activo. El texto y las guías no se graban, solo la imagen.`;
+}
+function cycleLut() {
+  const ids = ['none', ...Object.keys(BUILTIN), ...Object.keys(LUT.lib).filter(k => !BUILTIN[k])];
+  setLut(ids[(ids.indexOf(S.lut) + 1) % ids.length]);
+}
+$('#lutSel').addEventListener('change', e => { e.target.blur(); setLut(e.target.value); });
+$('#lutLoad').addEventListener('click', () => $('#lutFile').click());
+$('#lutFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = ''; let last = null;
+  for (const f of files) {
+    try {
+      const L = parseCube(await f.text());
+      const id = 'c_' + Math.random().toString(36).slice(2, 9), name = (L.title || f.name.replace(/\.cube$/i, '')).slice(0, 40);
+      LUT.lib[id] = { name, N: L.N, data: L.data };
+      IDB.lutPut({ id, name, N: L.N, data: L.data }).catch(() => {});
+      last = id;
+    } catch (er) { toast(er.message === '1D' ? `${f.name}: es un LUT 1D, solo funcionan los 3D` : `${f.name}: no pude leer ese .cube`, 3500); }
+  }
+  if (last) setLut(last);
+});
+$('#lutDel').addEventListener('click', () => {
+  const id = S.lut; if (!LUT.lib[id] || BUILTIN[id]) return;
+  delete LUT.lib[id]; IDB.lutDel(id).catch(() => {}); setLut('none'); toast('LUT borrado');
+});
+IDB.lutAll().then(list => { (list || []).forEach(L => { LUT.lib[L.id] = { name: L.name, N: L.N, data: L.data instanceof Float32Array ? L.data : new Float32Array(L.data) }; }); renderLutSel(); if (S.lut !== 'none' && camStream) setLut(S.lut, true); }).catch(() => renderLutSel());
+
+/* ---------- Escenas ---------- */
+function renderScenes() {
+  if (!Array.isArray(S.scenes)) S.scenes = [null, null, null];
+  $('#scenes').innerHTML = [0, 1, 2].map(i => { const sc = S.scenes[i]; return `<div class="scn"><span title="${sc ? esc(sc.name) : ''}">${i + 1}. ${sc ? esc(sc.name) : '<i style="color:#666">vacía</i>'}</span><button class="btn" data-sa="${i}"${sc ? '' : ' disabled'}>Usar</button><button class="btn ghost" data-ss="${i}">Guardar</button></div>`; }).join('');
+}
+function saveScene(i) {
+  const def = `${lutLabel(S.lut)} · ${S.fmt === 'multi' ? 'Dashboard' : FMT_NAME[S.fmt].split(' · ')[0]}`;
+  const name = prompt('Nombre de la escena', (S.scenes[i] && S.scenes[i].name) || def); if (name === null) return;
+  S.scenes[i] = { name: name.trim() || def, videoId: S.videoId, micId: S.micId, lut: S.lut, lutMix: S.lutMix, mirror: S.mirror, fmt: S.fmt, pos: S.pos, fs: S.fs, pw: S.pw, ph: S.ph, pbg: S.pbg, recSrc: S.recSrc, thirds: S.thirds };
+  save(); renderScenes(); toast(`Escena ${i + 1} guardada`);
+}
+async function applyScene(i) {
+  const sc = S.scenes[i]; if (!sc) { toast(`La escena ${i + 1} está vacía`); return; }
+  if (recording) { toast('Detén la grabación antes de cambiar de escena'); return; }
+  ['lutMix', 'mirror', 'fmt', 'pos', 'fs', 'pw', 'ph', 'pbg', 'recSrc', 'thirds'].forEach(k => { if (sc[k] !== undefined) S[k] = sc[k]; });
+  applySettings(); relayout();
+  if (sc.videoId && sc.videoId !== S.videoId) await startCamera(sc.videoId);
+  if (sc.micId !== undefined && sc.micId !== S.micId) { S.micId = sc.micId; openMic(); }
+  setLut(sc.lut || 'none', true);
+  save(); toast(`Escena ${i + 1}: ${sc.name}`, 1400);
+}
+$('#scenes').addEventListener('click', e => { const a = e.target.closest('[data-sa]'), b = e.target.closest('[data-ss]'); if (a) applyScene(+a.dataset.sa); if (b) saveScene(+b.dataset.ss); });
+
+function renderRecInfo() {
+  const mb = (parseFloat(S.recQ) || 10) * 60 / 8;
+  const src = S.recSrc === 'lut' && S.lut !== 'none' ? `con ${lutLabel(S.lut)}` : 'limpia';
+  $('#recInfo').textContent = `Imagen ${src}. Aprox. ${Math.round(mb)} MB por minuto (${(mb * 20 / 1024).toFixed(1)} GB en 20 min). Tu video 4K sigue yendo a la SD: esta es tu toma de la compu.${S.recSrc === 'lut' && S.lut !== 'none' ? ' Con LUT no cambies de pestaña mientras grabas.' : ''}`;
+}
+function onSetting(k) {
+  if (k === 'monitor' && AU.mon) AU.mon.gain.value = S.monitor ? 1 : 0;
+  if (k === 'monitor' && S.monitor) toast('Usa audífonos para que no se acople', 2200);
+  if (k === 'aProc') openMic();
+  if (k === 'recSrc' || k === 'recQ') renderRecInfo();
+}
+
 /* Mantener la pantalla encendida */
 let wl = null;
 async function wake() {
@@ -1077,47 +1368,49 @@ function stamp() {
 }
 async function startRec() {
   if (!camStream) { toast('Primero activa la cámara'); return; }
-  if (!window.MediaRecorder) { toast('Este navegador no puede grabar el respaldo'); return; }
-  const tracks = camStream.getVideoTracks().slice();
+  if (!window.MediaRecorder) { toast('Este navegador no puede grabar'); return; }
+  const useLut = S.recSrc === 'lut' && lutOn();
+  const vt = useLut ? glStream().getVideoTracks()[0] : camStream.getVideoTracks()[0];
+  const tracks = [vt];
   if (S.micId && S.micId !== 'none') {
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: S.micId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      tracks.push(...micStream.getAudioTracks());
-      listDevices();
-    } catch (e) { toast('No se pudo abrir el audio, el respaldo irá sin sonido', 2500); micStream = null; }
-  }
-  const hasAudio = tracks.some(t => t.kind === 'audio');
+    if (!AU.stream) await openMic();
+    if (AU.stream) tracks.push(AU.stream.getAudioTracks()[0]);
+    else toast('No se pudo abrir el micrófono: se grabará sin audio', 2500);
+  } else toast('Grabando sin audio: elige un micrófono en Ajustes > Audio', 2500);
+  const hasAudio = tracks.length > 1;
   recMime = pickMime(hasAudio);
-  const opts = { videoBitsPerSecond: 8000000 };
+  const opts = { videoBitsPerSecond: (parseFloat(S.recQ) || 10) * 1e6, audioBitsPerSecond: 192000 };
   if (recMime) opts.mimeType = recMime;
   try { rec = new MediaRecorder(new MediaStream(tracks), opts); }
-  catch (e) { try { rec = new MediaRecorder(new MediaStream(tracks)); recMime = rec.mimeType; } catch (e2) { toast('No se pudo iniciar el respaldo'); stopMic(); return; } }
+  catch (e) { try { rec = new MediaRecorder(new MediaStream(tracks)); recMime = rec.mimeType; } catch (e2) { toast('No se pudo iniciar la grabación'); return; } }
   chunks = [];
+  const lutName = useLut ? lutLabel(S.lut) : 'limpia';
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     const type = rec.mimeType || recMime || 'video/webm';
     const blob = new Blob(chunks, { type });
     const ext = /mp4/.test(type) ? 'mp4' : 'webm';
+    const fname = `EVYM_grabacion_${stamp()}.${ext}`;
     const a = document.createElement('a');
-    const fname = `EVYM-respaldo_${stamp()}.${ext}`;
     a.href = URL.createObjectURL(blob); a.download = fname;
-    IDB.put({ id: Math.random().toString(36).slice(2, 10), name: fname, type, size: blob.size, created: Date.now(), blob, origen: 'Studio' })
-      .then(() => toast('Respaldo guardado también para el Editor', 2200)).catch(() => {});
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
-    chunks = []; stopMic(); recording = false; updateRecUi();
-    toast(`Respaldo descargado (${(blob.size / 1048576).toFixed(0)} MB)`, 2600);
+    if (S.toEditor) IDB.put({ id: Math.random().toString(36).slice(2, 10), name: fname, type, size: blob.size, created: Date.now(), blob, origen: 'Studio' })
+      .then(() => toast('Grabación lista también en el Editor', 2200)).catch(() => toast('No cupo en el almacenamiento del navegador; ya se descargó', 3000));
+    chunks = []; recording = false; updateRecUi(); renderRecInfo();
+    toast(`Grabación descargada (${(blob.size / 1048576).toFixed(0)} MB)`, 2600);
   };
   rec.start(1000);
   recording = true; recStart = Date.now(); updateRecUi(); wake();
-  toast('Grabando respaldo');
+  $('#recLbl').textContent = `REC · ${lutName}${hasAudio ? '' : ' · sin audio'}`;
+  toast(useLut ? 'Grabando con LUT: no cambies de pestaña mientras grabas' : 'Grabando', 2600);
 }
-function stopMic() { if (micStream) micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+
 function stopRec() { if (rec && rec.state !== 'inactive') rec.stop(); }
 function toggleRec() { recording ? stopRec() : startRec(); }
 function updateRecUi() {
   $('#recBadge').classList.toggle('on', recording);
-  ['#recBtn', '#recBtn2'].forEach(s => { const b = $(s); b.textContent = recording ? '■ Detener respaldo' : (s === '#recBtn' ? '● Grabar respaldo' : '● Respaldo'); b.classList.toggle('on', recording); });
+  ['#recBtn', '#recBtn2'].forEach(s => { const b = $(s); b.textContent = recording ? '■ Detener' : (s === '#recBtn' ? '● Grabar (O)' : '● Grabar'); b.classList.toggle('on', recording); });
 }
 $('#recBtn').addEventListener('click', toggleRec);
 $('#recBtn2').addEventListener('click', toggleRec);
@@ -1214,6 +1507,10 @@ addEventListener('keydown', e => {
     case 'v': case 'V': cycleFmt(); break;
     case 'f': case 'F': toggleFs(); break;
     case 'k': case 'K': toggleSetting('sensor', 'Sensor de encuadre'); break;
+    case 'o': case 'O': if (!e.repeat) toggleRec(); break;
+    case 'l': case 'L': cycleLut(); break;
+    case 'c': case 'C': if (S.lut === 'none') toast('Primero elige un LUT (L)'); else toggleSetting('lutSplit', 'Comparar'); break;
+    case '1': case '2': case '3': applyScene(+e.key - 1); break;
     case 'd': case 'D': S.fmt = S.fmt === 'multi' ? 'none' : 'multi'; applySettings(); save(); toast(S.fmt === 'multi' ? 'Dashboard' : 'Vista normal', 900); break;
     default: handled = false;
   }
@@ -1238,7 +1535,7 @@ if (window.ResizeObserver) new ResizeObserver(() => relayout()).observe(view);
 applySettings();
 renderScript(false);
 pos = blocks.length ? blocks[0].top : 0;
-applyPos(); updatePlayBtn(); updateRecUi(); layoutGuides();
+applyPos(); updatePlayBtn(); updateRecUi(); layoutGuides(); renderScenes(); renderRecInfo(); renderLutSel();
 requestAnimationFrame(t => { lastT = t; loop(t); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
 
